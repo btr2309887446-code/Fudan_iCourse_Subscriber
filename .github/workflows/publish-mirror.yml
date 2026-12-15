@@ -1,0 +1,35 @@
+name: Publish encrypted classroom mirror
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["iCourse Check", "Single Run", "Delete Course Data"]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: publish-classroom-mirror
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: tools/lecture-mirror
+      - uses: actions/checkout@v4
+        with:
+          ref: data
+          path: encrypted
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Upload missing ciphertext, then publish the signed manifest
+        env:
+          MIRROR_URL: ${{ vars.MIRROR_URL }}
+          MIRROR_PUBLISHER: ${{ secrets.MIRROR_PUBLISHER }}
+        run: node tools/lecture-mirror/publish.ts encrypted "$GITHUB_REPOSITORY" data
